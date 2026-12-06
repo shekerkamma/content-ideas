@@ -30,23 +30,12 @@
 # proxy key, which Google rejects. A missing `claude` or a dead proxy exits 1.
 set -euo pipefail
 
-PORT="${CLIPROXY_PORT:-8317}"
-
-# Host: Git Bash on Windows reaches the proxy on localhost; WSL (NAT) reaches it on the
-# Windows default gateway, whose IP changes on reboot — resolved fresh every run.
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) gw="${CLIPROXY_HOST:-127.0.0.1}" ;;
-  *)                    gw="${CLIPROXY_HOST:-$({ ip route 2>/dev/null || true; } | awk '/default/ && !g {g=$3} END {print g}')}" ;;
-esac
-
 # Key, first hit wins: env, dsh credentials (WSL), the proxy's own config (Windows or WSL mount).
 read_proxy_config_key() { awk '/^api-keys:/{f=1;next} f&&/^[[:space:]]*-/{sub(/^[[:space:]]*-[[:space:]]*/,"");gsub(/["'\'']/,"");print;exit} f&&/^[^[:space:]-]/{exit}' "$1" 2>/dev/null || true; }
 key="${CLIPROXY_API_KEY:-}"
 [ -n "$key" ] || key="$(awk -F': *' '/^CLIPROXY_API_KEY:/{gsub(/["'\'']/, "", $2); print $2}' "${CLIPROXY_CREDS:-$HOME/.dsh/.credentials.yaml}" 2>/dev/null || true)"
 [ -n "$key" ] || key="$(read_proxy_config_key "$HOME/.cli-proxy-api/config.yaml")"
 [ -n "$key" ] || key="$(read_proxy_config_key "/mnt/c/Users/${USER:-sheke}/.cli-proxy-api/config.yaml")"
-[ -n "$gw" ]  || { echo "graphify-pro: cannot resolve the proxy host" >&2; exit 1; }
-base="http://$gw:$PORT/v1"
 
 model="${GRAPHIFY_PRO_MODEL:-claude-sonnet-5-5}"
 case "$model" in
@@ -64,6 +53,17 @@ if [ "$mode" = cli ]; then
   }
   summary="claude-cli backend → $model ($(claude --version 2>/dev/null | head -1)); billed Gemini key unset"
 else
+  PORT="${CLIPROXY_PORT:-8317}"
+
+  # Host: Git Bash on Windows reaches the proxy on localhost; WSL (NAT) reaches it on the
+  # Windows default gateway, whose IP changes on reboot — resolved fresh every run.
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) gw="${CLIPROXY_HOST:-127.0.0.1}" ;;
+    *)                    gw="${CLIPROXY_HOST:-$({ ip route 2>/dev/null || true; } | awk '/default/ && !g {g=$3} END {print g}')}" ;;
+  esac
+  [ -n "$gw" ] || { echo "graphify-pro: cannot resolve the proxy host" >&2; exit 1; }
+  base="http://$gw:$PORT/v1"
+
   [ -n "$key" ] || { echo "graphify-pro: no CLIProxyAPI key (env, ~/.dsh/.credentials.yaml, ~/.cli-proxy-api/config.yaml)" >&2; exit 1; }
   # Fail closed: the proxy must answer and must list the model, or nothing runs.
   models="$(curl -s -m 8 "$base/models" -H "Authorization: Bearer $key" || true)"
