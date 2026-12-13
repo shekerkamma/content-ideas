@@ -84,5 +84,7 @@ def test_hyperframes_check_passes(project):
     r = subprocess.run([str(hf), 'check'], cwd=project / 'out', capture_output=True, text=True, timeout=600,
                        env={**__import__('os').environ, 'PATH': str(Path(hf).parent) + ':' + __import__('os').environ['PATH']})
     out = r.stdout + r.stderr
+    if 'skills out of date or missing' in out:
+        pytest.skip('hyperframes skills out of date — run: npx hyperframes skills update')
     assert r.returncode == 0, out[-2000:]
     assert re.search(r'0 error\(s\)', out) and not re.search(r'across 0 sample', out), out[-2000:]   # audits actually ran
