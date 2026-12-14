@@ -23,7 +23,7 @@ def project(tmp_path):
                     '-frames:v', '1', str(tmp_path / 'shot.png')], check=True)
     spec = {'camera': 'talk.mp4', 'width': 640, 'height': 360, 'cards': [
         {'start': 1.0, 'end': 3.5, 'title': 'Grab a font', 'subtitle': 'one that fits', 'image': 'shot.png'},
-        {'start': 4.5, 'end': 7.0, 'title': 'Ask for SVG', 'prompt': 'Make the icons SVG.'}]}
+        {'start': 4.5, 'end': 7.9, 'title': 'Ask for SVG', 'prompt': 'Make the icons SVG.'}]}
     (tmp_path / 'spec.json').write_text(json.dumps(spec))
     return tmp_path
 
